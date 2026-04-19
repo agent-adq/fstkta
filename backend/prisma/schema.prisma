@@ -21,6 +21,10 @@ model User {
   @@index([email])
 }
 
+// NOTIFICATIONS_REVIEW: [Low] Probably want to consider a cleanup policy here. There's no deletedAt for a soft delete, and no cleanup job or TTL.
+// This may be intentional, but it's worth considering if that's actually necessary or if we want to implement a TTL policy.
+// If a user doesn't log in for 1 year, and we have to pull all unread notifications, that could be a very heavy DB load with little
+// UX gain, since likely notifications from a year ago or irrelevant.
 model Notification {
   id        String    @id @default(cuid())
   userId    String

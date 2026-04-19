@@ -34,6 +34,10 @@ export class EventsDiscoveryService {
       if (stat.isDirectory()) {
         this.scanForHandlers(filePath, handlers);
       } else if (
+        // NOTIFICATIONS_REVIEW: [High] Scanning for `.handler.ts` works in dev (ts-node/tsx) but will find
+        // nothing in compiled output where files are `.handler.js`. Discovery silently registers zero handlers,
+        // meaning no events are handled in production without error. Fix by checking both extensions, or scanning
+        // based on the runtime file extension (__filename extension).
         file.endsWith('.handler.ts') &&
         file !== 'base.handler.ts'
       ) {
@@ -61,6 +65,8 @@ export class EventsDiscoveryService {
       if (stat.isDirectory()) {
         this.scanForEvents(filePath, events);
       } else if (
+        // NOTIFICATIONS_REVIEW: [High] Same compiled-output issue as handler scanning above — `.event.ts`
+        // becomes `.event.js` after build.
         file.endsWith('.event.ts') &&
         file !== 'base.event.ts'
       ) {
