@@ -70,7 +70,11 @@ Batch mark-as-read is useful functionality that lives in `NotificationModel.mark
 The method is named for plural user IDs but typed as a single `string`. This is unimplemented anyway, but the signature should be `string[]` to match the intent.
 *File: `notification.queries.ts`*
 
-**16. No idempotency tracking on event handlers**
+**16. `getForUser` and `getUnreadCount` don't fail fast on missing user**
+Both controller methods use `req.user!.id` with a non-null assertion but have no guard clause. If the auth middleware fails to populate `req.user`, the assertion silently passes `undefined` to the query rather than returning an early 401/400. Both methods should check for `req.user` presence and fail fast before hitting the DB.
+*File: `notifications/index.ts`*
+
+**17. No idempotency tracking on event handlers**
 `BaseEventHandler` documents that handlers should be idempotent and the emitter restores `event.id` for this purpose, but no processed-event store exists. Duplicate events (on retry) would execute handlers twice.
 *Files: `base.handler.ts`, `events.emitter.ts`*
 
@@ -78,39 +82,39 @@ The method is named for plural user IDs but typed as a single `string`. This is 
 
 ### Priority: Low
 
-**17. No TTL or cleanup policy for notifications**
+**18. No TTL or cleanup policy for notifications**
 Notifications accumulate indefinitely. There is no `deletedAt`, no cleanup cron, and no archive strategy. For high-volume users this grows unbounded. A TTL policy (e.g. hard-delete read notifications older than 90 days) or soft-delete pattern should be considered.
 *File: `schema.prisma`*
 
-**17. In-process JSON serialize/deserialize in `EventsEmitter`**
+**19. In-process JSON serialize/deserialize in `EventsEmitter`**
 Events are serialized to JSON and immediately deserialized in the same process. This is forward-compatible with an external message bus but adds overhead with no current benefit.
 *File: `events.emitter.ts`*
 
-**18. `generateDailyDigests` is completely unimplemented**
+**20. `generateDailyDigests` is completely unimplemented**
 The cron endpoint returns a placeholder. The `NotificationDigest` table exists in the schema but is never written to. The GROQ API key is present in `.env`, suggesting AI summarization was planned. This is scope-dependent but worth tracking.
 *File: `cron/index.ts`*
 
-**19. `NotificationService` is missing `getForUser` and `getUnreadCount` methods**
+**21. `NotificationService` is missing `getForUser` and `getUnreadCount` methods**
 The service only has `send()` and `markAsRead()`. `getForUser` and `getUnreadCount` are handled directly in the controller via Prisma and the deprecated query layer rather than being owned by the service. All notification operations should live in the service.
 *File: `notification.service.ts`*
 
-**20. Generic validation error gives no indication of which field failed**
+**22. Generic validation error gives no indication of which field failed**
 `throw new Error('Missing required fields')` is thrown but the missing field is never logged or captured. Since this happens before the try/catch block it won't be caught internally either — it propagates to the controller's `next(error)`. Log the specific field server-side at minimum.
 *File: `notification.service.ts`*
 
-**21. Unnecessary field spreading in `prisma.notification.create`**
+**23. Unnecessary field spreading in `prisma.notification.create`**
 `data: { userId: data.userId, message: data.message, type: data.type }` manually re-maps fields that already match `NotificationServiceSendParams`. Can pass `data` directly. If the type ever gains fields that shouldn't be persisted, explicit picking would be warranted — but not yet.
 *File: `notification.service.ts`*
 
-**22. Route method name `getForUser` is non-idiomatic**
+**24. Route method name `getForUser` is non-idiomatic**
 `getByUser` is the more conventional REST naming. Minor nit but worth standardising across controllers.
 *File: `notifications.router.ts`*
 
-**23. `GET /unread-count` route doesn't communicate it's scoped to the authenticated user**
+**25. `GET /unread-count` route doesn't communicate it's scoped to the authenticated user**
 The endpoint filters by `req.user!.id` but nothing in the route or method name signals that. A reader of the router alone would assume it returns a system-wide total. Rename or add a comment to clarify scope.
 *File: `notifications.router.ts`*
 
-**24. No tests**
+**26. No tests**
 No test files exist for any notification service, controller, query, or model. Given the number of edge cases (unread count, mark-as-read, N+1 queries) this is a gap for a production system.
 
 ---
