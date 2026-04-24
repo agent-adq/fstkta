@@ -1,5 +1,8 @@
 import { prisma } from '$prisma/client';
 
+// NOTIFICATIONS_REVIEW: [Medium] Unless there are versioning reasons to not yet remove this deprecated code (ie, the FE is migrating and we
+// need it for backwards compatibility or a mobile app), replace the implementation in the notification controller with the
+// new implementation.
 // DEPRECATED 
 export class NotificationQueries {
   async getNotificationsForUser(userId: string) {

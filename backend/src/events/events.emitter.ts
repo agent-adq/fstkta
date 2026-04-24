@@ -21,6 +21,11 @@ export class EventsEmitter {
   /**
    * Publish an event (async, non-blocking)
    */
+  // NOTIFICATIONS_REVIEW: [Low] Serializing to JSON and immediately deserializing in-process adds overhead with
+  // no current benefit. This pattern makes sense when swapping to an external bus (Redis, SQS) later, but
+  // until then it is unnecessary complexity.
+  // NOTIFICATIONS_REVIEW: [Medium] No retry logic — if a handler throws, the event is permanently dropped.
+  // Should be paired with the dead-letter queue TODO in the catch block below.
   publish(event: BaseEvent): void {
     // Serialize to JSON for transport
     const json = event.toJSON();
@@ -55,6 +60,8 @@ export class EventsEmitter {
         // Reconstruct typed event instance from parsed data
         const event = new EventClass(parsed.data);
 
+        // NOTIFICATIONS_REVIEW: [Medium] I may be missing it but it doesn't look like notifications are idempotent?
+        // Is this a fast follow, or are we OK with the implications of this?
         // Restore original event metadata (ID, timestamp) to preserve identity
         // This is critical for idempotency tracking and debugging
         Object.assign(event, {
