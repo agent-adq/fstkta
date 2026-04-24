@@ -1,4 +1,7 @@
 import { prisma } from '$prisma/client';
+import { NotificationRepository } from '$repositories/notification.repository';
+import { NotificationEntity } from '$entities/notification.entity';
+import { NotFoundError } from '$utils/errors';
 
 export type NotificationServiceSendParams = {
   userId: string;
@@ -7,6 +10,12 @@ export type NotificationServiceSendParams = {
 };
 
 export class NotificationService {
+  private readonly repository: NotificationRepository;
+
+  constructor(repository?: NotificationRepository) {
+    this.repository = repository ?? new NotificationRepository(prisma);
+  }
+
   async send(data: NotificationServiceSendParams) {
     const MAX_RETRIES = 3;
     const RETRY_DELAY = 1000;
@@ -31,18 +40,26 @@ export class NotificationService {
     }
   }
 
-  async markAsRead(notificationId: string) {
-    const notification = await prisma.notification.findUnique({
-      where: { id: notificationId },
-    });
+  async markAsRead(notificationId: string, userId: string): Promise<NotificationEntity> {
+    let notification: NotificationEntity;
 
-    if (!notification) {
-      throw new Error('Notification not found');
+    try {
+      notification = await this.repository.findById(notificationId);
+    } catch {
+      // TODO: Configure DB client to throw not found, so we can avoid try/catch
+      throw new NotFoundError('Notification not found');
     }
 
-    return prisma.notification.update({
-      where: { id: notificationId },
-      data: { readAt: new Date() },
-    });
+    if (notification.userId !== userId) {
+      throw new NotFoundError('Notification not found');
+    }
+
+    if (notification.isRead) return notification;
+
+    return this.repository.markAsRead(notificationId);
+  }
+
+  async markAllAsRead(userId: string): Promise<{ count: number }> {
+    return this.repository.markAllAsRead(userId);
   }
 }

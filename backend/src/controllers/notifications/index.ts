@@ -1,14 +1,23 @@
 import { Request, Response, NextFunction } from 'express';
 import { prisma } from '$prisma/client';
 import { NotificationQueries } from '$queries/notification.queries';
+import { NotificationService } from '$services/notification.service';
+import { ValidationError } from '$utils/errors';
 
 // DEPRECATED - use services in controllers instead of
 // direct/inline code executions of e.g. prisma calls
-export class NotificationsController {
-  private notificationQueries: NotificationQueries;
 
-  constructor() {
+export type NotificationsControllerParams = {
+  notificationService?: NotificationService;
+};
+
+export class NotificationsController {
+  private readonly notificationQueries: NotificationQueries;
+  private readonly notificationService: NotificationService;
+
+  constructor(params: NotificationsControllerParams = {}) {
     this.notificationQueries = new NotificationQueries();
+    this.notificationService = params.notificationService ?? new NotificationService();
   }
 
   /**
@@ -56,6 +65,36 @@ export class NotificationsController {
         },
       });
       res.json({ count });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * PATCH /api/notifications/:id/read
+   * Mark a single notification as read for the authenticated user
+   */
+  async markAsRead(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      // TODO: replace with Zod schema validation
+      const { id } = req.params;
+      if (!id) throw new ValidationError('Notification ID is required');
+
+      const notification = await this.notificationService.markAsRead(id, req.user!.id);
+      res.json(notification);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * PATCH /api/notifications/read-all
+   * Mark all notifications as read for the authenticated user
+   */
+  async markAllAsRead(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const result = await this.notificationService.markAllAsRead(req.user!.id);
+      res.json(result);
     } catch (error) {
       next(error);
     }
